@@ -2,6 +2,8 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { appSettingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { isOpenRouterConfigured } from "@workspace/integrations-openrouter-ai";
+import { DEFAULT_MODEL, normalizeModel } from "../lib/ai";
 
 const router = Router();
 
@@ -9,21 +11,10 @@ router.get("/settings", async (req, res) => {
   try {
     const rows = await db.select().from(appSettingsTable).limit(1);
     const row = rows[0];
-    const geminiConfigured =
-      !!process.env["AI_INTEGRATIONS_GEMINI_BASE_URL"] &&
-      !!process.env["AI_INTEGRATIONS_GEMINI_API_KEY"];
-
-    if (!row) {
-      res.json({
-        hasApiKey: geminiConfigured,
-        model: "gemini-3-flash-preview",
-      });
-      return;
-    }
 
     res.json({
-      hasApiKey: geminiConfigured,
-      model: row.model ?? "gemini-3-flash-preview",
+      hasApiKey: isOpenRouterConfigured(),
+      model: normalizeModel(row?.model),
     });
   } catch (err) {
     req.log.error({ err }, "Failed to get settings");
@@ -34,7 +25,7 @@ router.get("/settings", async (req, res) => {
 router.put("/settings", async (req, res) => {
   try {
     const { model } = req.body as { apiKey?: string; model?: string };
-    const finalModel = model ?? "gemini-3-flash-preview";
+    const finalModel = normalizeModel(model ?? DEFAULT_MODEL);
 
     const existing = await db.select().from(appSettingsTable).limit(1);
     if (existing.length === 0) {
@@ -46,11 +37,7 @@ router.put("/settings", async (req, res) => {
         .where(eq(appSettingsTable.id, existing[0]!.id));
     }
 
-    const geminiConfigured =
-      !!process.env["AI_INTEGRATIONS_GEMINI_BASE_URL"] &&
-      !!process.env["AI_INTEGRATIONS_GEMINI_API_KEY"];
-
-    res.json({ hasApiKey: geminiConfigured, model: finalModel });
+    res.json({ hasApiKey: isOpenRouterConfigured(), model: finalModel });
   } catch (err) {
     req.log.error({ err }, "Failed to update settings");
     res.status(500).json({ error: "Failed to update settings" });

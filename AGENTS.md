@@ -3,7 +3,8 @@
 Prompt Reasoning Engine — pnpm workspace (Node 24, TypeScript 5.9). Frontend:
 `artifacts/prompt-engine` (React + Vite + wouter + TanStack Query). API:
 `artifacts/api-server` (Express 5). Schema + DB access: `lib/db` (Drizzle ORM + Postgres).
-AI calls go through `lib/integrations-gemini-ai` and `lib/integrations-openai-ai-server`.
+AI calls go through `lib/integrations-openrouter-ai` (OpenRouter, OpenAI-compatible — one
+key for every model vendor).
 
 ## Running it here (Base44 sandbox)
 
@@ -39,16 +40,18 @@ docker compose -f docker-compose.base44.yml up -d --build
 ## Environment variables
 
 - `DATABASE_URL` — local Postgres, set inline in compose (not a secret).
-- `AI_INTEGRATIONS_GEMINI_{BASE_URL,API_KEY}` and `AI_INTEGRATIONS_OPENAI_{BASE_URL,API_KEY}`
-  — `artifacts/api-server` imports both integration clients at startup and each client
-  module **throws when its variables are missing**, so all four must be present or the API
-  never boots. The two endpoint URLs are public defaults in `.env.base44-defaults` (first
-  `env_file:` entry); the API keys are app secrets delivered to `/run/base44/app.env`
-  (last `env_file:`, so dashboard values always win).
-- `lib/integrations-gemini-ai/src/client.ts` sets `httpOptions.apiVersion = ""` and
-  `@google/genai` only appends a version segment when that value is non-empty, so a Gemini
-  base URL must itself carry the API version (`https://generativelanguage.googleapis.com/v1beta`)
-  when pointing at Google's public endpoint. Replit's AI-integration proxy is version-agnostic.
+- `OPENROUTER_API_KEY` — the single AI credential. Every model (GPT, Claude, Gemini,
+  Llama, DeepSeek, ...) is reached through OpenRouter's OpenAI-compatible API, so one key
+  covers all vendors. It is an app secret delivered to `/run/base44/app.env` (the last
+  `env_file:` entry, so dashboard values always win). The API boots without it: the
+  Settings page then reports "No API key" and generation fails with a provider 401.
+- `OPENROUTER_BASE_URL` — public endpoint (`https://openrouter.ai/api/v1`), set in the api
+  service's `environment:`; `lib/integrations-openrouter-ai/src/client.ts` falls back to it
+  when unset.
+- Model slugs are OpenRouter namespaced ids (`google/gemini-2.5-flash`,
+  `anthropic/claude-sonnet-4.5`, `openai/gpt-5`, ...). `normalizeModel()` in
+  `artifacts/api-server/src/lib/ai.ts` falls back to the default for legacy values that
+  carry no `vendor/` prefix.
 
 ## Verification
 
@@ -61,8 +64,8 @@ docker compose -f docker-compose.base44.yml up -d --build
   `@workspace/scripts`, which is why compose invokes it via
   `pnpm --filter @workspace/scripts exec tsx watch`; api-server's own `dev` script only
   builds once (`esbuild`) and then starts, with no watcher.
-- Prompt generation needs a real Gemini (or OpenAI) credential — the development
-  placeholders only satisfy the startup checks, they do not make the provider respond.
+- Prompt generation needs a real `OPENROUTER_API_KEY` — without one the API still boots,
+  but the provider answers 401 and the UI shows "Generation failed".
 
 ## Build gotchas
 
