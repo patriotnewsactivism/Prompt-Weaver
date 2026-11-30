@@ -1,0 +1,53 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "destination": {
+        "service": "api-server"
+      },
+      "source": "/api/(.*)"
+    },
+    {
+      "destination": {
+        "path": "/",
+        "service": "mockup-sandbox"
+      },
+      "source": "/mockups"
+    },
+    {
+      "destination": {
+        "path": "/$1",
+        "service": "mockup-sandbox"
+      },
+      "source": "/mockups/(.*)"
+    },
+    {
+      "destination": {
+        "service": "prompt-engine"
+      },
+      "source": "/(.*)"
+    }
+  ],
+  "services": {
+    "api-server": {
+      "entrypoint": "src/app.ts",
+      "framework": "express",
+      "installCommand": "pnpm install --frozen-lockfile",
+      "root": "artifacts/api-server"
+    },
+    "mockup-sandbox": {
+      "buildCommand": "PORT=3000 BASE_PATH=/mockups pnpm run build",
+      "framework": "vite",
+      "installCommand": "pnpm install --frozen-lockfile",
+      "outputDirectory": "dist",
+      "root": "artifacts/mockup-sandbox"
+    },
+    "prompt-engine": {
+      "buildCommand": "PORT=3000 BASE_PATH=/ pnpm run build",
+      "framework": "vite",
+      "installCommand": "pnpm install --frozen-lockfile",
+      "outputDirectory": "dist/public",
+      "root": "artifacts/prompt-engine"
+    }
+  }
+}
