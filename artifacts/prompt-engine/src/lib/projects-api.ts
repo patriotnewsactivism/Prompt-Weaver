@@ -50,6 +50,12 @@ export interface ProjectDetail extends Project {
   suggestions: Suggestion[];
 }
 
+export interface SuggestionRow extends Suggestion {
+  projectName: string;
+  repoFullName: string | null;
+  repoUrl: string | null;
+}
+
 export interface ProjectInput {
   name: string;
   description: string;
@@ -102,6 +108,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const projectsQueryKey = ['projects'] as const;
 export const projectQueryKey = (id: number) => ['project', id] as const;
+export const suggestionsQueryKey = ['suggestions'] as const;
+
+export function useSuggestions() {
+  return useQuery({
+    queryKey: suggestionsQueryKey,
+    queryFn: () => request<SuggestionRow[]>('/suggestions'),
+  });
+}
 
 export function useProjects() {
   return useQuery({
@@ -171,7 +185,7 @@ export function useDeleteProject() {
   });
 }
 
-export function useUpdateSuggestion(projectId: number) {
+export function useUpdateSuggestion() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, status }: { id: number; status: SuggestionStatus }) =>
@@ -180,20 +194,22 @@ export function useUpdateSuggestion(projectId: number) {
         body: JSON.stringify({ status }),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId) });
+      queryClient.invalidateQueries({ queryKey: ['project'] });
       queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+      queryClient.invalidateQueries({ queryKey: suggestionsQueryKey });
     },
   });
 }
 
-export function useSessionFromSuggestion(projectId: number) {
+export function useSessionFromSuggestion() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) =>
       request<SessionResult>(`/suggestions/${id}/session`, { method: 'POST' }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId) });
+      queryClient.invalidateQueries({ queryKey: ['project'] });
       queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+      queryClient.invalidateQueries({ queryKey: suggestionsQueryKey });
       queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
     },
   });
