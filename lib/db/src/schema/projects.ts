@@ -7,6 +7,10 @@ export const projectsTable = pgTable("projects", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   repoUrl: text("repo_url"),
+  // GitHub `owner/name` when the target was picked from the repository picker.
+  repoFullName: text("repo_full_name"),
+  // Snapshot of the scanned repository (file tree + key files) fed into each audit.
+  repoContext: text("repo_context"),
   description: text("description").notNull(),
   stack: text("stack").notNull().default(""),
   goals: text("goals").notNull().default(""),

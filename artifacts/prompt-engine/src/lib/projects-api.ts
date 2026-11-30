@@ -10,6 +10,8 @@ export interface Project {
   id: number;
   name: string;
   repoUrl: string | null;
+  repoFullName: string | null;
+  repoContext: string | null;
   description: string;
   stack: string;
   goals: string;
@@ -52,8 +54,32 @@ export interface ProjectInput {
   name: string;
   description: string;
   repoUrl?: string | null;
+  repoFullName?: string | null;
+  repoContext?: string | null;
   stack?: string;
   goals?: string;
+}
+
+export interface RepoSummary {
+  fullName: string;
+  name: string;
+  owner: string;
+  description: string | null;
+  language: string | null;
+  isPrivate: boolean;
+  stars: number;
+  defaultBranch: string;
+  htmlUrl: string;
+  updatedAt: string;
+}
+
+export interface RepoScan {
+  fullName: string;
+  repoUrl: string;
+  name: string;
+  description: string;
+  stack: string;
+  context: string;
 }
 
 export interface SessionResult {
@@ -98,6 +124,38 @@ export function useCreateProject() {
     mutationFn: (input: ProjectInput) =>
       request<Project>('/projects', { method: 'POST', body: JSON.stringify(input) }),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+    },
+  });
+}
+
+export const repoSearchQueryKey = (query: string) => ['repo-search', query] as const;
+
+export function useRepoSearch(query: string) {
+  return useQuery({
+    queryKey: repoSearchQueryKey(query),
+    queryFn: () => request<RepoSummary[]>(`/repos/search?q=${encodeURIComponent(query.trim())}`),
+    enabled: query.trim().length >= 2,
+  });
+}
+
+export function useScanRepo() {
+  return useMutation({
+    mutationFn: (fullName: string) =>
+      request<RepoScan>('/repos/scan', {
+        method: 'POST',
+        body: JSON.stringify({ fullName }),
+      }),
+  });
+}
+
+export function useScanProject(projectId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      request<Project>(`/projects/${projectId}/scan`, { method: 'POST', body: '{}' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId) });
       queryClient.invalidateQueries({ queryKey: projectsQueryKey });
     },
   });

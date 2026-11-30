@@ -9,6 +9,7 @@ import {
 } from "@workspace/db";
 import { eq, desc, asc, sql } from "drizzle-orm";
 import { normalizeModel, streamChatCompletion } from "../lib/ai";
+import { parseRepoFullName, scanRepository } from "../lib/github";
 
 const router = Router();
 
@@ -53,6 +54,7 @@ Rules:
 - Respect the user's decisions: do not re-propose a dismissed item unless new context makes it essential, and say why in the rationale. Build on accepted/done items instead of repeating them.
 - Every item must be specific to THIS target and actionable by an engineer: name the area, the change and the payoff.
 - Highest leverage first. Propose 3 to 6 items, never filler. Steadily push the target toward "finished and upgraded": close gaps first, then raise the bar.
+- When a REPOSITORY SCAN is present, ground every suggestion in the real files it lists — name the file or area to change instead of guessing what the code looks like.
 - Keep the memory concise but durable (a few short paragraphs at most).
 
 Output EXACTLY this format and nothing else:
@@ -77,13 +79,17 @@ EVOLUTION:
           .join("\n")
       : "(none)";
 
+  const scan = project.repoContext
+    ? `\nREPOSITORY SCAN (real files read from ${project.repoFullName || project.repoUrl}):\n${project.repoContext}\n`
+    : "";
+
   const user = `TARGET APPLICATION
 Name: ${project.name}
 Repo: ${project.repoUrl || "(not provided)"}
 Description: ${project.description}
 Stack: ${project.stack || "(not provided)"}
 Goals: ${project.goals || "(not provided)"}
-
+${scan}
 ENGINE MEMORY (accumulated across ${project.cycleCount} cycle${project.cycleCount === 1 ? "" : "s"}):
 ${project.memory || "(empty — build it this cycle)"}
 
@@ -175,10 +181,12 @@ router.get("/projects", async (req, res) => {
 
 router.post("/projects", async (req, res) => {
   try {
-    const { name, description, repoUrl, stack, goals } = req.body as {
+    const { name, description, repoUrl, repoFullName, repoContext, stack, goals } = req.body as {
       name?: string;
       description?: string;
       repoUrl?: string | null;
+      repoFullName?: string | null;
+      repoContext?: string | null;
       stack?: string;
       goals?: string;
     };
@@ -194,6 +202,8 @@ router.post("/projects", async (req, res) => {
         name: name.trim(),
         description: description.trim(),
         repoUrl: repoUrl?.trim() || null,
+        repoFullName: repoFullName?.trim() || null,
+        repoContext: repoContext?.trim() || null,
         stack: stack?.trim() ?? "",
         goals: goals?.trim() ?? "",
       })
@@ -269,6 +279,57 @@ router.delete("/projects/:id", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to delete project");
     res.status(500).json({ error: "Failed to delete project" });
+  }
+});
+
+router.post("/projects/:id/scan", async (req, res) => {
+  try {
+    const id = parseInt(req.params["id"]!, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ error: "Invalid id" });
+      return;
+    }
+
+    const [project] = await db
+      .select()
+      .from(projectsTable)
+      .where(eq(projectsTable.id, id));
+
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+
+    const fullName =
+      project.repoFullName ??
+      parseRepoFullName(project.repoUrl) ??
+      parseRepoFullName((req.body as { repoUrl?: string })?.repoUrl);
+
+    if (!fullName) {
+      res.status(400).json({ error: "This project has no GitHub repository to scan." });
+      return;
+    }
+
+    const scan = await scanRepository(fullName);
+
+    const [updated] = await db
+      .update(projectsTable)
+      .set({
+        repoFullName: scan.fullName,
+        repoUrl: scan.repoUrl,
+        repoContext: scan.context,
+        stack: project.stack || scan.stack,
+        updatedAt: new Date(),
+      })
+      .where(eq(projectsTable.id, id))
+      .returning();
+
+    res.json(updated);
+  } catch (err) {
+    req.log.error({ err }, "Failed to scan project repository");
+    res
+      .status(502)
+      .json({ error: err instanceof Error ? err.message : "Failed to scan project repository" });
   }
 });
 

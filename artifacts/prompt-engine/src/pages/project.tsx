@@ -8,6 +8,7 @@ import {
   projectsQueryKey,
   useDeleteProject,
   useProject,
+  useScanProject,
   useSessionFromSuggestion,
   useUpdateSuggestion,
   type ProjectDetail,
@@ -22,6 +23,7 @@ import {
   Check,
   CheckCheck,
   GitBranch,
+  RefreshCw,
   Sparkles,
   Trash2,
   Wand2,
@@ -166,7 +168,24 @@ function ProjectView({ project }: { project: ProjectDetail }) {
   const { toast } = useToast();
   const updateSuggestion = useUpdateSuggestion(project.id);
   const sessionFromSuggestion = useSessionFromSuggestion(project.id);
+  const scanProject = useScanProject(project.id);
   const deleteProject = useDeleteProject();
+
+  const handleScan = () => {
+    scanProject.mutate(undefined, {
+      onSuccess: () =>
+        toast({
+          title: 'Repository scanned',
+          description: 'The next cycle will audit the real files it found.',
+        }),
+      onError: (err) =>
+        toast({
+          title: 'Scan failed',
+          description: err instanceof Error ? err.message : 'Please try again.',
+          variant: 'destructive',
+        }),
+    });
+  };
 
   const [isEvolving, setIsEvolving] = useState(false);
   const [reasoning, setReasoning] = useState('');
@@ -318,7 +337,38 @@ function ProjectView({ project }: { project: ProjectDetail }) {
                 <dt className="text-xs text-muted-foreground">Goals</dt>
                 <dd className="text-card-foreground">{project.goals || '—'}</dd>
               </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Repository</dt>
+                <dd className="text-card-foreground">
+                  {project.repoFullName || project.repoUrl || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Scan</dt>
+                <dd className="text-card-foreground">
+                  {project.repoContext
+                    ? 'Scanned — audits use the real files'
+                    : 'Not scanned yet'}
+                </dd>
+              </div>
             </dl>
+            {(project.repoFullName || project.repoUrl) && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 mt-4"
+                onClick={handleScan}
+                disabled={scanProject.isPending}
+                data-testid="button-scan-repository"
+              >
+                <RefreshCw className={`w-4 h-4 ${scanProject.isPending ? 'animate-spin' : ''}`} />
+                {scanProject.isPending
+                  ? 'Scanning…'
+                  : project.repoContext
+                    ? 'Rescan repository'
+                    : 'Scan repository'}
+              </Button>
+            )}
           </div>
 
           <div className="bg-card border border-primary/30 rounded-lg p-5">

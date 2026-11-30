@@ -14,8 +14,15 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { useProjects, useCreateProject } from '@/lib/projects-api';
-import { ChevronRight, GitBranch, Layers, Plus, Sparkles } from 'lucide-react';
+import {
+  useProjects,
+  useCreateProject,
+  useRepoSearch,
+  useScanRepo,
+  type RepoScan,
+  type RepoSummary,
+} from '@/lib/projects-api';
+import { ChevronRight, GitBranch, Layers, Plus, Search, Sparkles, X } from 'lucide-react';
 
 export default function Projects() {
   const [, setLocation] = useLocation();
@@ -29,6 +36,10 @@ export default function Projects() {
   const [description, setDescription] = useState('');
   const [stack, setStack] = useState('');
   const [goals, setGoals] = useState('');
+  const [repoQuery, setRepoQuery] = useState('');
+  const [scan, setScan] = useState<RepoScan | null>(null);
+  const repoSearch = useRepoSearch(repoQuery);
+  const scanRepo = useScanRepo();
 
   const reset = () => {
     setName('');
@@ -36,6 +47,32 @@ export default function Projects() {
     setDescription('');
     setStack('');
     setGoals('');
+    setRepoQuery('');
+    setScan(null);
+  };
+
+  const pickRepo = (repo: RepoSummary) => {
+    scanRepo.mutate(repo.fullName, {
+      onSuccess: (result) => {
+        setScan(result);
+        setName(result.name);
+        setRepoUrl(result.repoUrl);
+        setDescription(result.description);
+        setStack(result.stack);
+        setRepoQuery('');
+        toast({
+          title: 'Repository scanned',
+          description: `${result.fullName} — its files are attached as audit context.`,
+        });
+      },
+      onError: (err) => {
+        toast({
+          title: 'Could not scan repository',
+          description: err instanceof Error ? err.message : 'Please try again.',
+          variant: 'destructive',
+        });
+      },
+    });
   };
 
   const handleCreate = () => {
@@ -53,6 +90,8 @@ export default function Projects() {
         name: name.trim(),
         description: description.trim(),
         repoUrl: repoUrl.trim() || null,
+        repoFullName: scan?.fullName ?? null,
+        repoContext: scan?.context ?? null,
         stack: stack.trim(),
         goals: goals.trim(),
       },
@@ -117,6 +156,94 @@ export default function Projects() {
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="repo-search">Pick a repository to scan</Label>
+                {scan ? (
+                  <div className="flex items-start justify-between gap-3 rounded-md border border-primary/30 bg-primary/5 p-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground truncate">
+                        {scan.fullName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Scanned — {scan.stack || 'stack unknown'}. The audit reads these files.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setScan(null)}
+                      data-testid="button-clear-scan"
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Input
+                        id="repo-search"
+                        className="pl-9"
+                        placeholder="Search GitHub repositories…"
+                        value={repoQuery}
+                        onChange={(e) => setRepoQuery(e.target.value)}
+                        data-testid="input-repo-search"
+                      />
+                    </div>
+                    {repoQuery.trim().length >= 2 && (
+                      <div className="max-h-48 overflow-y-auto rounded-md border border-border divide-y divide-border">
+                        {repoSearch.isFetching && (
+                          <p className="px-3 py-2 text-xs text-muted-foreground">Searching…</p>
+                        )}
+                        {repoSearch.error && (
+                          <p className="px-3 py-2 text-xs text-destructive">
+                            {repoSearch.error instanceof Error
+                              ? repoSearch.error.message
+                              : 'Search failed'}
+                          </p>
+                        )}
+                        {!repoSearch.isFetching &&
+                          !repoSearch.error &&
+                          repoSearch.data?.length === 0 && (
+                            <p className="px-3 py-2 text-xs text-muted-foreground">
+                              No repositories found.
+                            </p>
+                          )}
+                        {repoSearch.data?.map((repo) => (
+                          <button
+                            key={repo.fullName}
+                            type="button"
+                            onClick={() => pickRepo(repo)}
+                            disabled={scanRepo.isPending}
+                            className="w-full text-left px-3 py-2 hover:bg-muted/60 transition-colors disabled:opacity-50"
+                            data-testid={`repo-option-${repo.fullName}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-medium text-foreground truncate">
+                                {repo.fullName}
+                              </span>
+                              <span className="text-xs text-muted-foreground shrink-0">
+                                {repo.stars.toLocaleString()}★
+                              </span>
+                            </div>
+                            {repo.description && (
+                              <p className="text-xs text-muted-foreground line-clamp-1">
+                                {repo.description}
+                              </p>
+                            )}
+                          </button>
+                        ))}
+                        {scanRepo.isPending && (
+                          <p className="px-3 py-2 text-xs text-muted-foreground">
+                            Scanning repository…
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="project-name">Name</Label>
                 <Input

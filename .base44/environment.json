@@ -7,6 +7,11 @@
       "name": "OPENROUTER_API_KEY",
       "description": "OpenRouter API key used for every AI call (prompt iterations and project evolution). One key reaches all model vendors — OpenAI, Anthropic, Google/Gemini, Meta, DeepSeek. Get one at https://openrouter.ai/keys.",
       "requiredAtBoot": false
+    },
+    {
+      "name": "GITHUB_TOKEN",
+      "description": "Optional GitHub personal access token for the repository picker and scanner. Not needed for public repositories, but required for private ones and for a much higher GitHub API rate limit. Create one at https://github.com/settings/tokens (read-only repo access is enough).",
+      "requiredAtBoot": false
     }
   ]
 }
