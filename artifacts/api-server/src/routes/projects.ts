@@ -8,8 +8,7 @@ import {
   appSettingsTable,
 } from "@workspace/db";
 import { eq, desc, asc, sql } from "drizzle-orm";
-import { ai } from "@workspace/integrations-gemini-ai";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { normalizeModel, streamChatCompletion } from "../lib/ai";
 
 const router = Router();
 
@@ -313,7 +312,7 @@ router.post("/projects/:id/evolve", async (req, res) => {
       .limit(5);
 
     const settingsRows = await db.select().from(appSettingsTable).limit(1);
-    const model = settingsRows[0]?.model ?? "gemini-3-flash-preview";
+    const model = normalizeModel(settingsRows[0]?.model);
 
     const { system, user } = buildEvolutionMessages(project, previous, recentCycles);
 
@@ -345,36 +344,7 @@ router.post("/projects/:id/evolve", async (req, res) => {
       }
     };
 
-    const isOpenAI =
-      model.startsWith("gpt-") || model.startsWith("o4-") || model.startsWith("o3");
-
-    if (isOpenAI) {
-      const stream = await openai.chat.completions.create({
-        model,
-        max_completion_tokens: 8192,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-        stream: true,
-      });
-
-      for await (const chunk of stream) {
-        const text = chunk.choices[0]?.delta?.content;
-        if (text) sendChunk(text);
-      }
-    } else {
-      const stream = await ai.models.generateContentStream({
-        model,
-        contents: [{ role: "user", parts: [{ text: user }] }],
-        config: { systemInstruction: system, maxOutputTokens: 8192 },
-      });
-
-      for await (const chunk of stream) {
-        const text = chunk.text;
-        if (text) sendChunk(text);
-      }
-    }
+    await streamChatCompletion(model, system, user, sendChunk);
 
     const parsed = parseEvolution(fullResponse);
     const cycleNumber = project.cycleCount + 1;

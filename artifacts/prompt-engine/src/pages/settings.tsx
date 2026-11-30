@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useGetSettings, useUpdateSettings, getGetSettingsQueryKey } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -10,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ArrowLeft, Check, Zap, Brain, Sparkles, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Check, Zap, Brain, Sparkles, AlertCircle, type LucideIcon } from 'lucide-react';
 import { Link } from 'wouter';
 import { useToast } from '@/hooks/use-toast';
 
@@ -22,30 +23,40 @@ type ModelOption = {
   recommended?: boolean;
 };
 
+// Every model is reached through OpenRouter, so a single API key covers all
+// vendors. Slugs follow OpenRouter's `vendor/model` naming.
 const modelOptions: { group: string; models: ModelOption[] }[] = [
   {
-    group: 'OpenAI — Thinking',
+    group: 'Google',
     models: [
-      { value: 'o4-mini', label: 'o4-mini', description: 'Best for reasoning — thinks before answering', icon: Brain, recommended: true },
+      { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash', description: 'Fast, cheap and strong — great default', icon: Zap, recommended: true },
+      { value: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro', description: 'Deeper reasoning for harder prompts', icon: Sparkles },
     ],
   },
   {
-    group: 'OpenAI — General',
+    group: 'OpenAI',
     models: [
-      { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra', description: 'Best general-purpose model, fast & capable', icon: Sparkles },
-      { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', description: 'Cost-efficient, high volume', icon: Zap },
+      { value: 'openai/gpt-5', label: 'GPT-5', description: 'Flagship general-purpose model', icon: Brain },
+      { value: 'openai/gpt-5-mini', label: 'GPT-5 mini', description: 'Cheaper and faster, high volume', icon: Zap },
     ],
   },
   {
-    group: 'Gemini',
+    group: 'Anthropic',
     models: [
-      { value: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro', description: 'Most powerful Gemini model', icon: Sparkles },
-      { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash', description: 'Fast hybrid reasoning, great default', icon: Zap },
+      { value: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet 4.5', description: 'Excellent writing and long-form reasoning', icon: Sparkles },
+    ],
+  },
+  {
+    group: 'Others',
+    models: [
+      { value: 'deepseek/deepseek-chat', label: 'DeepSeek Chat', description: 'Very cheap, solid general quality', icon: Zap },
+      { value: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B', description: 'Open-weight all-rounder', icon: Brain },
     ],
   },
 ];
 
 const allModels = modelOptions.flatMap((g) => g.models);
+const DEFAULT_MODEL = 'google/gemini-2.5-flash';
 
 export default function Settings() {
   const { data: settings, isLoading } = useGetSettings();
@@ -53,17 +64,27 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const [model, setModel] = useState('o4-mini');
+  const [model, setModel] = useState(DEFAULT_MODEL);
+  const [customModel, setCustomModel] = useState('');
 
   useEffect(() => {
     if (settings) {
-      setModel(settings.model);
+      if (allModels.some((m) => m.value === settings.model)) {
+        setModel(settings.model);
+        setCustomModel('');
+      } else {
+        setCustomModel(settings.model);
+      }
     }
   }, [settings]);
 
+  const activeModel = customModel.trim() || model;
+  const selectedModel = allModels.find((m) => m.value === activeModel);
+
   const handleSave = () => {
+    if (!activeModel) return;
     updateSettings.mutate(
-      { data: { model } },
+      { data: { model: activeModel } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
@@ -75,8 +96,6 @@ export default function Settings() {
       }
     );
   };
-
-  const selectedModel = allModels.find((m) => m.value === model);
 
   if (isLoading) {
     return (
@@ -110,39 +129,35 @@ export default function Settings() {
         <div className="space-y-4">
           {/* AI Status */}
           <div className="bg-card border border-card-border rounded-lg p-6">
-            <h2 className="text-sm font-semibold text-foreground mb-4 uppercase tracking-wider">AI Connections</h2>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-md bg-muted flex items-center justify-center">
-                    <span className="text-xs font-bold text-foreground">OAI</span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">OpenAI</p>
-                    <p className="text-xs text-muted-foreground">Via Replit AI Integration</p>
-                  </div>
+            <h2 className="text-sm font-semibold text-foreground mb-4 uppercase tracking-wider">AI Connection</h2>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-md bg-muted flex items-center justify-center">
+                  <span className="text-xs font-bold text-foreground">OR</span>
                 </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">OpenRouter</p>
+                  <p className="text-xs text-muted-foreground">One key, every model vendor</p>
+                </div>
+              </div>
+              {settings?.hasApiKey ? (
                 <div className="flex items-center gap-1.5 text-xs text-green-500 font-medium">
                   <Check className="w-3.5 h-3.5" />
                   Connected
                 </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-md bg-muted flex items-center justify-center">
-                    <span className="text-xs font-bold text-foreground">GEM</span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Gemini</p>
-                    <p className="text-xs text-muted-foreground">Via Replit AI Integration</p>
-                  </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-xs text-amber-500 font-medium">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  No API key
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-green-500 font-medium">
-                  <Check className="w-3.5 h-3.5" />
-                  Connected
-                </div>
-              </div>
+              )}
             </div>
+            {!settings?.hasApiKey && (
+              <p className="text-xs text-muted-foreground mt-3">
+                Add an <code className="text-foreground">OPENROUTER_API_KEY</code> to the app&apos;s secrets to enable
+                generation. Get one at openrouter.ai/keys.
+              </p>
+            )}
           </div>
 
           {/* Model Selection */}
@@ -180,7 +195,21 @@ export default function Settings() {
                 </Select>
               </div>
 
-              {selectedModel && (
+              <div>
+                <Label htmlFor="custom-model" className="text-xs text-muted-foreground">
+                  Or any other OpenRouter model id
+                </Label>
+                <Input
+                  id="custom-model"
+                  data-testid="input-custom-model"
+                  className="mt-1.5"
+                  placeholder="e.g. x-ai/grok-4"
+                  value={customModel}
+                  onChange={(e) => setCustomModel(e.target.value)}
+                />
+              </div>
+
+              {selectedModel && !customModel.trim() && (
                 <div className="flex items-start gap-3 p-3 rounded-md bg-muted/50 border border-border">
                   <selectedModel.icon className="w-4 h-4 text-primary mt-0.5 shrink-0" />
                   <div>
@@ -189,12 +218,24 @@ export default function Settings() {
                   </div>
                 </div>
               )}
+
+              {customModel.trim() && (
+                <div className="flex items-start gap-3 p-3 rounded-md bg-muted/50 border border-border">
+                  <Sparkles className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">{customModel.trim()}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Custom OpenRouter model id — the picker above is ignored while this is filled in.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-6">
               <Button
                 onClick={handleSave}
-                disabled={updateSettings.isPending}
+                disabled={updateSettings.isPending || !activeModel}
                 className="w-full"
                 size="lg"
                 data-testid="button-save-settings"
@@ -205,7 +246,7 @@ export default function Settings() {
           </div>
 
           <p className="text-xs text-muted-foreground text-center px-4">
-            All models run via Replit AI Integrations — no API keys required. Usage is billed to your Replit credits.
+            All models run through OpenRouter using your own API key — pick any model, from any vendor, with one key.
           </p>
         </div>
       </div>

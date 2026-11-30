@@ -170,21 +170,15 @@ importers:
 
   artifacts/api-server:
     dependencies:
-      '@google/genai':
-        specifier: ^1.44.0
-        version: 1.52.0
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
-      '@workspace/integrations-gemini-ai':
+      '@workspace/integrations-openrouter-ai':
         specifier: workspace:*
-        version: link:../../lib/integrations-gemini-ai
-      '@workspace/integrations-openai-ai-server':
-        specifier: workspace:*
-        version: link:../../lib/integrations-openai-ai-server
+        version: link:../../lib/integrations-openrouter-ai
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -683,6 +677,16 @@ importers:
       p-retry:
         specifier: ^7.1.1
         version: 7.1.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.9.5
+
+  lib/integrations-openrouter-ai:
+    dependencies:
+      openai:
+        specifier: ^6.27.0
+        version: 6.49.0(ws@8.21.1)(zod@3.25.76)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

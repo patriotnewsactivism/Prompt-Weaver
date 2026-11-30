@@ -6,7 +6,7 @@ import { z } from "zod/v4";
 export const appSettingsTable = pgTable("app_settings", {
   id: serial("id").primaryKey(),
   apiKey: text("api_key"),
-  model: text("model").notNull().default("gemini-3-flash-preview"),
+  model: text("model").notNull().default("google/gemini-2.5-flash"),
 });
 
 export const insertAppSettingsSchema = createInsertSchema(appSettingsTable).omit({
