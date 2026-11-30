@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'wouter';
-import { Settings, Home } from 'lucide-react';
+import { Settings, Home, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export function Navigation() {
@@ -25,6 +25,17 @@ export function Navigation() {
             >
               <Home className="w-4 h-4" />
               <span className="hidden sm:inline">Sessions</span>
+            </Button>
+          </Link>
+          <Link href="/projects">
+            <Button 
+              variant={location.startsWith('/projects') ? 'secondary' : 'ghost'} 
+              size="sm"
+              className="gap-2"
+              data-testid="nav-projects"
+            >
+              <Layers className="w-4 h-4" />
+              <span className="hidden sm:inline">Projects</span>
             </Button>
           </Link>
           <Link href="/settings">

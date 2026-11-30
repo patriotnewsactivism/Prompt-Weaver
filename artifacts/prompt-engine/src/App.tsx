@@ -5,6 +5,8 @@ import { Navigation } from '@/components/navigation';
 import NotFound from '@/pages/not-found';
 import Home from '@/pages/home';
 import Session from '@/pages/session';
+import Projects from '@/pages/projects';
+import ProjectPage from '@/pages/project';
 import Settings from '@/pages/settings';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 
@@ -17,6 +19,8 @@ function Router() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/sessions/:id" component={Session} />
+        <Route path="/projects" component={Projects} />
+        <Route path="/projects/:id" component={ProjectPage} />
         <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>
